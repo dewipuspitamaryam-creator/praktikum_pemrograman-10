@@ -1,75 +1,240 @@
 <?php
-require 'koneksi.php';
-
-// Ambil daftar kategori
-$kategori = mysqli_query($koneksi, 'SELECT id_kategori, nama_kategori FROM kategori ORDER BY nama_kategori');
+include 'koneksi.php';
 
 $error = '';
-$nama = trim($_POST['nama_produk'] ?? '');
-$hargaInput = $_POST['harga'] ?? '';
-$stokInput = $_POST['stok'] ?? '';
-$kategoriInput = $_POST['id_kategori'] ?? '';
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $harga = filter_var($hargaInput, FILTER_VALIDATE_FLOAT);
-    $stok = filter_var($stokInput, FILTER_VALIDATE_INT);
-    $idKategori = filter_var($kategoriInput, FILTER_VALIDATE_INT);
+if (isset($_POST['simpan'])) {
 
-    // Validasi input
-    if ($nama === '' || $harga === false || $harga <= 0 || $stok === false || $stok < 0 || $idKategori === false || $idKategori < 1) {
-        $error = '❌ Isi semua data dengan benar! Harga harus positif, stok tidak boleh negatif.';
+    $nama_produk = trim($_POST['nama_produk']);
+    $merek = trim($_POST['merek']);
+    $harga = $_POST['harga'];
+    $stok = $_POST['stok'];
+    $id_kategori = $_POST['id_kategori'];
+
+    if ($nama_produk == '' || $merek == '' || $harga == '' || $stok == '' || $id_kategori == '') {
+        $error = "Semua data harus diisi!";
     } else {
-        // Cek apakah kategori ada di database
-        $cek = mysqli_prepare($koneksi, 'SELECT COUNT(*) AS jumlah FROM kategori WHERE id_kategori = ?');
-        mysqli_stmt_bind_param($cek, 'i', $idKategori);
-        mysqli_stmt_execute($cek);
-        mysqli_stmt_bind_result($cek, $jumlahKategori);
-        mysqli_stmt_fetch($cek);
-        mysqli_stmt_close($cek);
 
-        if ($jumlahKategori == 0) {
-            $error = '❌ Kategori tidak ditemukan!';
+        $query = mysqli_prepare($koneksi, "
+            INSERT INTO produk
+            (nama_produk, merek, harga, stok, id_kategori)
+            VALUES (?, ?, ?, ?, ?)
+        ");
+
+        mysqli_stmt_bind_param(
+            $query,
+            "ssiii",
+            $nama_produk,
+            $merek,
+            $harga,
+            $stok,
+            $id_kategori
+        );
+
+        if (mysqli_stmt_execute($query)) {
+            echo "<script>
+                alert('Produk berhasil ditambahkan!');
+                window.location='index.php';
+            </script>";
         } else {
-            // Simpan ke database pakai Prepared Statement
-            $sql = 'INSERT INTO produk (id_kategori, nama_produk, harga, stok) VALUES (?, ?, ?, ?)';
-            $stmt = mysqli_prepare($koneksi, $sql);
-            mysqli_stmt_bind_param($stmt, 'isdi', $idKategori, $nama, $harga, $stok);
-            mysqli_stmt_execute($stmt);
-            mysqli_stmt_close($stmt);
-            
-            header('Location: index.php');
-            exit;
+            $error = "Gagal menyimpan produk: " . mysqli_error($koneksi);
         }
     }
 }
+
+// Mengambil kategori dari database
+$kategori = mysqli_query($koneksi, "SELECT * FROM kategori");
 ?>
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="utf-8">
-    <title>Tambah Produk</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Tambah Produk Baru</title>
+
+<style>
+* {
+    box-sizing: border-box;
+    font-family: Arial, sans-serif;
+}
+
+body {
+    margin: 0;
+    padding: 30px;
+    background: #fff0f6;
+    color: #633b50;
+}
+
+.container {
+    max-width: 600px;
+    margin: 30px auto;
+    background: white;
+    padding: 35px;
+    border-radius: 18px;
+    box-shadow: 0 5px 20px #edc4d7;
+}
+
+h1 {
+    text-align: center;
+    color: #c94e83;
+    margin-bottom: 30px;
+}
+
+.form-group {
+    margin-bottom: 20px;
+}
+
+label {
+    display: block;
+    margin-bottom: 8px;
+    font-weight: bold;
+    color: #92556f;
+}
+
+input,
+select {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #e8b4ca;
+    border-radius: 9px;
+    outline: none;
+    background: #fff9fc;
+    font-size: 15px;
+}
+
+input:focus,
+select:focus {
+    border-color: #d34d87;
+    box-shadow: 0 0 5px #f2bfd5;
+}
+
+.btn-simpan {
+    width: 100%;
+    padding: 13px;
+    border: none;
+    background: #d34d87;
+    color: white;
+    border-radius: 9px;
+    font-size: 16px;
+    cursor: pointer;
+    margin-top: 10px;
+}
+
+.btn-simpan:hover {
+    background: #b63870;
+}
+
+.btn-kembali {
+    display: block;
+    text-align: center;
+    margin-top: 18px;
+    padding: 12px;
+    text-decoration: none;
+    color: #c94e83;
+    background: #fce1ed;
+    border-radius: 9px;
+}
+
+.btn-kembali:hover {
+    background: #f5c5da;
+}
+
+.error {
+    background: #ffe0e8;
+    color: #a52d58;
+    padding: 12px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+}
+
+.icon {
+    text-align: center;
+    font-size: 35px;
+    margin-bottom: 10px;
+}
+</style>
 </head>
+
 <body>
+
+<div class="container">
+
+    <div class="icon">🌸</div>
+
     <h1>Tambah Produk Baru</h1>
-    <?php if ($error !== ''): ?><p style="color:red"><?= e($error) ?></p><?php endif; ?>
-    
-    <form method="post">
-        <p>Nama Produk: <input type="text" name="nama_produk" value="<?= e($nama) ?>" required></p>
-        <p>Harga: <input type="number" name="harga" min="0.01" step="0.01" value="<?= e($hargaInput) ?>" required></p>
-        <p>Stok: <input type="number" name="stok" min="0" step="1" value="<?= e($stokInput) ?>" required></p>
-        <p>Kategori: 
+
+    <?php if ($error != '') { ?>
+        <div class="error">
+            <?= htmlspecialchars($error); ?>
+        </div>
+    <?php } ?>
+
+    <form method="POST">
+
+        <div class="form-group">
+            <label>Nama Produk</label>
+            <input type="text"
+                   name="nama_produk"
+                   placeholder="Masukkan nama produk"
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label>Merek</label>
+            <input type="text"
+                   name="merek"
+                   placeholder="Masukkan merek produk"
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label>Harga</label>
+            <input type="number"
+                   name="harga"
+                   placeholder="Masukkan harga produk"
+                   min="0"
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label>Stok</label>
+            <input type="number"
+                   name="stok"
+                   placeholder="Masukkan jumlah stok"
+                   min="0"
+                   required>
+        </div>
+
+        <div class="form-group">
+            <label>Kategori</label>
+
             <select name="id_kategori" required>
                 <option value="">-- Pilih Kategori --</option>
-                <?php while ($item = mysqli_fetch_assoc($kategori)): ?>
-                    <option value="<?= e($item['id_kategori']) ?>" 
-                        <?= ($kategoriInput == $item['id_kategori']) ? 'selected' : '' ?>>
-                        <?= e($item['nama_kategori']) ?>
+
+                <?php while ($row = mysqli_fetch_assoc($kategori)) { ?>
+
+                    <option value="<?= $row['id_kategori']; ?>">
+                        <?= htmlspecialchars($row['nama_kategori']); ?>
                     </option>
-                <?php endwhile; ?>
+
+                <?php } ?>
+
             </select>
-        </p>
-        <p><button type="submit">✅ Simpan Produk</button></p>
+        </div>
+
+        <button type="submit" name="simpan" class="btn-simpan">
+            💗 Simpan Produk
+        </button>
+
     </form>
-    <p><a href="index.php">⬅️ Kembali ke Daftar</a></p>
+
+    <a href="index.php" class="btn-kembali">
+        ⬅ Kembali ke Daftar Produk
+    </a>
+
+</div>
+
 </body>
 </html>
